@@ -16,8 +16,9 @@ st.set_page_config(
 st.title("🏥 Kenya Health Surveillance Assistant")
 st.markdown(
     "Ask questions about Kenya's health indicators, disease burden, "
-    "and surveillance data. Every answer is grounded in source documents."
+    "and inspect retrieved passages alongside the answer."
 )
+st.warning("Research demo • The repository includes a test report. The hosted index has not been independently verified. Check original publications before citing any figures.")
 st.divider()
 
 @st.cache_resource
@@ -25,10 +26,6 @@ def load_engine():
     from query_engine import setup_query_engine
     return setup_query_engine()
 
-with st.spinner("Loading health knowledge base..."):
-    query_engine = load_engine()
-
-st.success("Knowledge base ready. Ask your first question below.")
 
 st.markdown("**Suggested questions:**")
 col1, col2, col3 = st.columns(3)
@@ -53,12 +50,19 @@ question = st.text_input(
 
 if st.button("Ask", type="primary") and question:
     with st.spinner("Searching knowledge base..."):
-        response = query_engine.query(question)
+        try:
+            response = load_engine().query(question)
+        except Exception:
+            st.error("Search is temporarily unavailable. Please try again later.")
+            st.stop()
+        if not response.source_nodes:
+            st.info("No source passages were returned for this question.")
+            st.stop()
 
     st.markdown("### Answer")
-    st.markdown(str(response))
+    st.write(str(response))
 
-    st.markdown("### Sources")
+    st.markdown("### Retrieved passages")
     for i, node in enumerate(response.source_nodes):
         source_file = node.metadata.get("file_name", "Unknown source")
         score = round(node.score, 3) if node.score else "N/A"
